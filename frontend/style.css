@@ -1,0 +1,49 @@
+/* *************************** */
+/* SECTION 1: APPLICATION CSS */
+/* *************************** */
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: #f0f4f8; /* Light professional background */
+}
+
+/* Custom Configuration for Theming (Professional Blues and Greens) */
+:root {
+    --color-primary: #1d4ed8; /* Strong Blue for Action/Sync */
+    --color-secondary: #059669; /* Deep Green for Completion */
+    --color-success: #10b981; 
+    --color-danger: #ef4444; 
+}
+
+/* Priority Colors */
+.priority-High { 
+    background-color: #fee2e2; 
+    color: #dc2626; 
+    border-color: #f87171; 
+}
+.priority-Medium { 
+    background-color: #e0f2f1; 
+    color: #0d9488; 
+    border-color: #5eead4; 
+}
+.priority-Low { 
+    background-color: #eff6ff; 
+    color: #3b82f6; 
+    border-color: #93c5fd; 
+}
+
+/* Kanban Column Styling */
+.kanban-col {
+    min-height: 400px;
+    box-shadow: 0 8px 10px rgba(0, 0, 0, 0.1);
+    transition: background-color 0.2s;
+}
+
+/* Drag over effects for visual feedback */
+.drag-over {
+    background-color: #bfdbfe; /* Light blue on drag hover */
+}
+
+/* Utility to hide/show main content */
+.app-hidden { 
+    display: none; 
+}
