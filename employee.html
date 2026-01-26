@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee Dashboard - Work Sync</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --color-primary: #10b981;
+            --color-secondary: #3b82f6;
+            --color-accent: #8b5cf6;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .task-card {
+            background: white;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border-left: 4px solid #e5e7eb;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .task-card:hover {
+            transform: translateX(4px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .task-card.priority-high { border-left-color: #ef4444; }
+        .task-card.priority-medium { border-left-color: #f59e0b; }
+        .task-card.priority-low { border-left-color: #6b7280; }
+
+        .task-card.status-pending { background: linear-gradient(to right, #fff 0%, #fef2f2 100%); }
+        .task-card.status-ongoing { background: linear-gradient(to right, #fff 0%, #fffbeb 100%); }
+        .task-card.status-completed { background: linear-gradient(to right, #fff 0%, #f0fdf4 100%); }
+
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            border-top: 4px solid var(--color-primary);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .badge-high { background: #fee2e2; color: #991b1b; }
+        .badge-medium { background: #fef3c7; color: #92400e; }
+        .badge-low { background: #e5e7eb; color: #374151; }
+        .badge-pending { background: #fecaca; color: #dc2626; }
+        .badge-ongoing { background: #fcd34d; color: #b45309; }
+        .badge-completed { background: #d1fae5; color: #065f46; }
+
+        .progress-ring {
+            transform: rotate(-90deg);
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 1rem 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(400px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            max-width: 600px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .timeline-item {
+            position: relative;
+            padding-left: 2rem;
+            padding-bottom: 1.5rem;
+        }
+
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: 0.5rem;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #e5e7eb;
+        }
+
+        .timeline-dot {
+            position: absolute;
+            left: 0;
+            top: 0.25rem;
+            width: 1.25rem;
+            height: 1.25rem;
+            border-radius: 50%;
+            background: white;
+            border: 3px solid var(--color-primary);
+        }
+
+        .quick-action {
+            padding: 1rem;
+            border-radius: 8px;
+            background: linear-gradient(135deg, var(--color-primary) 0%, #059669 100%);
+            color: white;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .quick-action:hover {
+            transform: scale(1.05);
+        }
+
+        .work-update-card {
+            border: 2px dashed #e5e7eb;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+            background: #f9fafb;
+        }
+
+        .progress-slider {
+            width: 100%;
+            height: 8px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: #e5e7eb;
+            border-radius: 4px;
+            outline: none;
+        }
+
+        .progress-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #10b981;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .update-history-item {
+            padding: 0.75rem;
+            border-radius: 8px;
+            background: white;
+            border: 1px solid #e5e7eb;
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+    
+    <!-- Navigation -->
+    <nav class="bg-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold text-green-600">👤 My Workspace</h1>
+                <p class="text-sm text-gray-500">Work Sync - Employee Dashboard</p>
+            </div>
+            <div class="flex items-center gap-4">
+                <span class="badge" style="background: #d1fae5; color: #065f46;">👤 Employee</span>
+                <button onclick="window.location.href='login.html'" class="px-4 py-2 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition">
+                    Logout
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto px-4 py-8">
+        
+        <!-- Welcome Section -->
+        <div class="card p-6 mb-8 fade-in" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white;">
+            <h2 class="text-2xl font-bold mb-2">Welcome back! 👋</h2>
+            <p id="welcomeMessage" class="text-white/90">You have tasks to complete today. Let's get started!</p>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8 fade-in">
+            <div class="stat-card">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-gray-600 text-sm font-medium">My Tasks</span>
+                    <span class="text-2xl">📋</span>
+                </div>
+                <p id="stat-my-tasks" class="text-3xl font-bold text-gray-800">0</p>
+            </div>
+
+            <div class="stat-card" style="border-top-color: #f59e0b;">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-gray-600 text-sm font-medium">In Progress</span>
+                    <span class="text-2xl">🔄</span>
+                </div>
+                <p id="stat-in-progress" class="text-3xl font-bold text-gray-800">0</p>
+            </div>
+
+            <div class="stat-card" style="border-top-color: #10b981;">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-gray-600 text-sm font-medium">Completed</span>
+                    <span class="text-2xl">✅</span>
+                </div>
+                <p id="stat-completed" class="text-3xl font-bold text-gray-800">0</p>
+            </div>
+
+            <div class="stat-card" style="border-top-color: #ef4444;">
+                <div class="flex justify-between items-start mb-2">
+                    <span class="text-gray-600 text-sm font-medium">Urgent</span>
+                    <span class="text-2xl">⚡</span>
+                </div>
+                <p id="stat-urgent" class="text-3xl font-bold text-gray-800">0</p>
+            </div>
+        </div>
+        
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left Column: My Tasks -->
+            <div class="lg:col-span-2 space-y-8">
+                
+                <!-- Priority Tasks -->
+                <div class="card p-6 fade-in">
+                    <h2 class="text-xl font-bold mb-4 text-gray-800 flex items-center">
+                        <span class="text-2xl mr-2">🎯</span>
+                        High Priority Tasks
+                    </h2>
+                    <div id="priority-tasks" class="space-y-3"></div>
+                </div>
+
+                <!-- My Active Tasks -->
+                <div class="card p-6 fade-in">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold text-gray-800 flex items-center">
+                            <span class="text-2xl mr-2">📝</span>
+                            My Active Tasks
+                        </h2>
+                        <select id="filterStatus" onchange="filterMyTasks()" class="px-3 py-2 border rounded-lg text-sm">
+                            <option value="all">All Status</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Ongoing">Ongoing</option>
+                            <option value="Completed">Completed</option>
+                        </select>
+                    </div>
+                    <div id="my-tasks" class="space-y-3"></div>
+                </div>
+
+                <!-- Recent Work Updates -->
+                <div class="card p-6 fade-in">
+                    <h2 class="text-xl font-bold mb-4 text-gray-800 flex items-center">
+                        <span class="text-2xl mr-2">📝</span>
+                        Recent Work Updates
+                    </h2>
+                    <div id="work-updates" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <!-- Right Column: Sidebar -->
+            <div class="space-y-8">
+                
+                <!-- Progress Overview -->
+                <div class="card p-6 fade-in">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">📈 My Progress</h3>
+                    <div class="flex justify-center mb-4">
+                        <canvas id="progressChart" width="200" height="200"></canvas>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-sm text-gray-600">Overall Completion</p>
+                        <p id="completion-rate" class="text-3xl font-bold text-green-600">0%</p>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="card p-6 fade-in">
+                    <h3 class="text-lg font-bold mb-4 text-gray-800">⚡ Quick Actions</h3>
+                    <div class="space-y-3">
+                        <div class="quick-action" onclick="showUpdateWorkModal()">
+                            <div class="text-2xl mb-1">📤</div>
+                            <div class="font-semibold">Update Work</div>
+                        </div>
+                        <div class="quick-action" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);" onclick="filterByStatus('Ongoing')">
+                            <div class="text-2xl mb-1">🔄</div>
+                            <div class="font-semibold">In Progress</div>
+                        </div>
+                        <div class="quick-action" style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);" onclick="showAllTasks()">
+                            <div class="text-2xl mb-1">👁️</div>
+                            <div class="font-semibold">View All</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tips & Motivation -->
+                <div class="card p-6 fade-in" style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); color: white;">
+                    <h3 class="text-lg font-bold mb-3">💡 Daily Tip</h3>
+                    <p id="daily-tip" class="text-sm text-white/90"></p>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Task Detail Modal -->
+    <div id="taskModal" class="modal">
+        <div class="modal-content p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-800">Task Details</h3>
+                <button onclick="closeTaskModal()" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+            </div>
+
+            <div id="taskDetails">
+                <!-- Task details will be populated here -->
+            </div>
+
+            <div class="mt-6 pt-4 border-t">
+                <h4 class="font-bold text-gray-700 mb-3">Update Status</h4>
+                <div class="flex gap-3 mb-4">
+                    <button onclick="updateTaskStatus('Pending')" class="flex-1 px-4 py-2 bg-red-100 text-red-700 rounded-lg font-semibold hover:bg-red-200 transition">
+                        📋 Pending
+                    </button>
+                    <button onclick="updateTaskStatus('Ongoing')" class="flex-1 px-4 py-2 bg-amber-100 text-amber-700 rounded-lg font-semibold hover:bg-amber-200 transition">
+                        🔄 Ongoing
+                    </button>
+                    <button onclick="updateTaskStatus('Completed')" class="flex-1 px-4 py-2 bg-green-100 text-green-700 rounded-lg font-semibold hover:bg-green-200 transition">
+                        ✅ Complete
+                    </button>
+                </div>
+                
+                <div class="work-update-card">
+                    <h5 class="font-bold text-gray-700 mb-2">Add Work Update</h5>
+                    <textarea id="workUpdateNote" placeholder="What have you worked on? Any progress or blockers?" 
+                              class="w-full p-3 border rounded-lg mb-3 text-sm" rows="3"></textarea>
+                    <div class="flex items-center gap-3 mb-3">
+                        <span class="text-sm text-gray-600">Progress:</span>
+                        <input type="range" min="0" max="100" value="0" class="progress-slider" id="progressSlider">
+                        <span id="progressValue" class="text-sm font-semibold text-green-600">0%</span>
+                    </div>
+                    <button onclick="submitWorkUpdate()" class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition">
+                        Submit Update
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Update Work Modal -->
+    <div id="updateWorkModal" class="modal">
+        <div class="modal-content p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-800">Update Your Work</h3>
+                <button onclick="closeUpdateWorkModal()" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Select Task</label>
+                    <select id="updateTaskSelect" class="w-full p-3 border rounded-lg">
+                        <option value="">Select a task to update</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Work Update</label>
+                    <textarea id="updateWorkText" placeholder="Describe what you've accomplished, any challenges, or next steps..." 
+                              class="w-full p-3 border rounded-lg" rows="4"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Progress (% Complete)</label>
+                    <div class="flex items-center gap-3">
+                        <input type="range" min="0" max="100" value="0" class="flex-1 progress-slider" id="updateProgressSlider">
+                        <span id="updateProgressValue" class="text-lg font-bold text-green-600 w-16">0%</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Status</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setUpdateStatus('Pending')" class="px-4 py-2 bg-red-100 text-red-700 rounded-lg font-semibold hover:bg-red-200 transition">
+                            📋 Pending
+                        </button>
+                        <button onclick="setUpdateStatus('Ongoing')" class="px-4 py-2 bg-amber-100 text-amber-700 rounded-lg font-semibold hover:bg-amber-200 transition">
+                            🔄 Ongoing
+                        </button>
+                        <button onclick="setUpdateStatus('Completed')" class="px-4 py-2 bg-green-100 text-green-700 rounded-lg font-semibold hover:bg-green-200 transition">
+                            ✅ Complete
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Time Spent (hours)</label>
+                    <input type="number" id="timeSpent" min="0" max="24" step="0.5" value="0" 
+                           class="w-full p-3 border rounded-lg">
+                </div>
+
+                <button onclick="submitWorkUpdateFromModal()" 
+                        class="w-full px-4 py-3 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition text-lg">
+                    📤 Submit Work Update
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tasks = [];
+        let workUpdates = [];
+        let currentTaskId = null;
+        let progressChart = null;
+        const EMPLOYEE_NAME = 'Team Member';
+
+        const dailyTips = [
+            "Break large tasks into smaller, manageable steps for better focus.",
+            "Update your work progress regularly to keep the team informed.",
+            "Track time spent on tasks to improve time management.",
+            "Add detailed notes about your progress and any blockers.",
+            "Celebrate completing milestones by updating progress percentages.",
+            "Communicate challenges early to get timely support.",
+            "Review your work updates to track your productivity patterns."
+        ];
+
+        function loadData() {
+            // Load tasks
+            const storedTasks = localStorage.getItem('workSyncTasks');
+            if (storedTasks) {
+                tasks = JSON.parse(storedTasks);
+            } else {
+                tasks = [
+                    { 
+                        id: 't1', 
+                        title: 'Design Landing Page Mockups', 
+                        description: 'Create high-fidelity designs for the new marketing website landing page.', 
+                        deadline: '2025-02-15', 
+                        priority: 'High', 
+                        assignedTo: 'Team Member', 
+                        status: 'Ongoing',
+                        progress: 60,
+                        timeSpent: 12
+                    },
+                    { 
+                        id: 't2', 
+                        title: 'Update Q3 Sales Report', 
+                        description: 'Compile regional sales data and generate quarterly summary presentation.', 
+                        deadline: '2025-02-28', 
+                        priority: 'Medium', 
+                        assignedTo: 'Team Member', 
+                        status: 'Pending',
+                        progress: 0,
+                        timeSpent: 0
+                    },
+                    { 
+                        id: 't3', 
+                        title: 'Refactor Auth Service', 
+                        description: 'Migrate authentication endpoints to new JWT standard.', 
+                        deadline: '2025-02-05', 
+                        priority: 'High', 
+                        assignedTo: 'Team Member', 
+                        status: 'Completed',
+                        progress: 100,
+                        timeSpent: 20
+                    },
+                    { 
+                        id: 't4', 
+                        title: 'Plan Team Offsite Agenda', 
+                        description: 'Book venue, confirm catering, and finalize activities.', 
+                        deadline: '2025-03-10', 
+                        priority: 'Low', 
+                        assignedTo: 'Team Member', 
+                        status: 'Pending',
+                        progress: 10,
+                        timeSpent: 2
+                    },
+                ];
+                saveTasks();
+            }
+
+            // Load work updates
+            const storedUpdates = localStorage.getItem('workSyncUpdates');
+            if (storedUpdates) {
+                workUpdates = JSON.parse(storedUpdates);
+            } else {
+                workUpdates = [
+                    {
+                        id: 'u1',
+                        taskId: 't1',
+                        taskTitle: 'Design Landing Page Mockups',
+                        note: 'Completed hero section and navigation design. Started working on feature section.',
+                        progress: 60,
+                        status: 'Ongoing',
+                        timeSpent: 3,
+                        timestamp: new Date(Date.now() - 86400000).toISOString(), // Yesterday
+                        employee: 'Team Member'
+                    },
+                    {
+                        id: 'u2',
+                        taskId: 't3',
+                        taskTitle: 'Refactor Auth Service',
+                        note: 'Successfully migrated all authentication endpoints to new JWT standard. Performed thorough testing.',
+                        progress: 100,
+                        status: 'Completed',
+                        timeSpent: 5,
+                        timestamp: new Date(Date.now() - 172800000).toISOString(), // 2 days ago
+                        employee: 'Team Member'
+                    }
+                ];
+                saveWorkUpdates();
+            }
+        }
+
+        function saveTasks() {
+            localStorage.setItem('workSyncTasks', JSON.stringify(tasks));
+        }
+
+        function saveWorkUpdates() {
+            localStorage.setItem('workSyncUpdates', JSON.stringify(workUpdates));
+        }
+
+        function showNotification(message, type = 'success') {
+            const notification = document.createElement('div');
+            notification.className = `notification ${type === 'success' ? 'bg-green-500' : 'bg-red-500'} text-white font-semibold`;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => notification.remove(), 3000);
+        }
+
+        function getMyTasks() {
+            return tasks.filter(t => t.assignedTo === EMPLOYEE_NAME);
+        }
+
+        function updateStats() {
+            const myTasks = getMyTasks();
+            const today = new Date().toISOString().split('T')[0];
+            
+            const stats = {
+                total: myTasks.length,
+                inProgress: myTasks.filter(t => t.status === 'Ongoing').length,
+                completed: myTasks.filter(t => t.status === 'Completed').length,
+                urgent: myTasks.filter(t => t.priority === 'High' && t.status !== 'Completed').length
+            };
+
+            document.getElementById('stat-my-tasks').textContent = stats.total;
+            document.getElementById('stat-in-progress').textContent = stats.inProgress;
+            document.getElementById('stat-completed').textContent = stats.completed;
+            document.getElementById('stat-urgent').textContent = stats.urgent;
+
+            // Update welcome message
+            const pending = myTasks.filter(t => t.status !== 'Completed').length;
+            document.getElementById('welcomeMessage').textContent = 
+                pending > 0 ? `You have ${pending} task${pending !== 1 ? 's' : ''} to complete. Let's get started!` : "Great job! All tasks completed! 🎉";
+
+            // Calculate average completion rate
+            const avgProgress = myTasks.length > 0 
+                ? Math.round(myTasks.reduce((sum, task) => sum + (task.progress || 0), 0) / myTasks.length)
+                : 0;
+            
+            document.getElementById('completion-rate').textContent = `${avgProgress}%`;
+            updateProgressChart(avgProgress);
+        }
+
+        function updateProgressChart(percentage) {
+            const ctx = document.getElementById('progressChart').getContext('2d');
+            
+            if (progressChart) progressChart.destroy();
+            
+            progressChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [percentage, 100 - percentage],
+                        backgroundColor: ['#10b981', '#e5e7eb'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    cutout: '75%',
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false }
+                    }
+                }
+            });
+        }
+
+        function renderPriorityTasks() {
+            const myTasks = getMyTasks();
+            const highPriority = myTasks.filter(t => t.priority === 'High' && t.status !== 'Completed');
+            
+            const container = document.getElementById('priority-tasks');
+            
+            if (highPriority.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-4">No high priority tasks! Great work! 🎉</p>';
+                return;
+            }
+
+            container.innerHTML = highPriority.map(task => createTaskCard(task)).join('');
+        }
+
+        function renderMyTasks() {
+            const myTasks = getMyTasks();
+            const activeTasks = myTasks.filter(t => t.status !== 'Completed');
+            
+            const container = document.getElementById('my-tasks');
+            
+            if (activeTasks.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-4">No active tasks. Check back later!</p>';
+                return;
+            }
+
+            container.innerHTML = activeTasks.map(task => createTaskCard(task)).join('');
+        }
+
+        function createTaskCard(task) {
+            const daysUntil = Math.ceil((new Date(task.deadline) - new Date()) / (1000 * 60 * 60 * 24));
+            const urgencyText = daysUntil < 0 ? 'Overdue!' : daysUntil === 0 ? 'Due today!' : `${daysUntil} days left`;
+            const urgencyColor = daysUntil < 0 ? 'text-red-600' : daysUntil <= 2 ? 'text-orange-600' : 'text-gray-600';
+            
+            // Progress bar
+            const progressBar = `
+                <div class="mt-2">
+                    <div class="flex justify-between text-xs text-gray-600 mb-1">
+                        <span>Progress</span>
+                        <span class="font-semibold">${task.progress || 0}%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div class="bg-green-600 h-2 rounded-full" style="width: ${task.progress || 0}%"></div>
+                    </div>
+                </div>
+            `;
+            
+            return `
+                <div class="task-card priority-${task.priority.toLowerCase()} status-${task.status.toLowerCase()}" onclick="openTaskModal('${task.id}')">
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="font-bold text-gray-800 flex-1">${task.title}</h4>
+                        <span class="badge badge-${task.priority.toLowerCase()}">${task.priority}</span>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-3">${task.description}</p>
+                    ${progressBar}
+                    <div class="flex justify-between items-center text-xs mt-3">
+                        <span class="badge badge-${task.status.toLowerCase()}">${task.status}</span>
+                        <span class="${urgencyColor} font-semibold">📅 ${urgencyText}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderWorkUpdates() {
+            const myUpdates = workUpdates
+                .filter(update => update.employee === EMPLOYEE_NAME)
+                .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+                .slice(0, 5);
+
+            const container = document.getElementById('work-updates');
+            
+            if (myUpdates.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center py-4">No work updates yet. Add your first update!</p>';
+                return;
+            }
+
+            container.innerHTML = myUpdates.map(update => `
+                <div class="update-history-item">
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="font-semibold text-gray-800">${update.taskTitle}</h4>
+                        <span class="text-xs text-gray-500">${new Date(update.timestamp).toLocaleDateString()}</span>
+                    </div>
+                    <p class="text-sm text-gray-600 mb-2">${update.note}</p>
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="badge ${update.status === 'Completed' ? 'badge-completed' : update.status === 'Ongoing' ? 'badge-ongoing' : 'badge-pending'}">
+                            ${update.status}
+                        </span>
+                        <div class="flex gap-3">
+                            <span class="text-blue-600">${update.progress}% complete</span>
+                            <span class="text-gray-500">${update.timeSpent}h spent</span>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openTaskModal(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+
+            currentTaskId = taskId;
+            
+            const details = document.getElementById('taskDetails');
+            details.innerHTML = `
+                <div class="space-y-4">
+                    <div>
+                        <h4 class="font-bold text-gray-700 mb-1">Task Title</h4>
+                        <p class="text-gray-800">${task.title}</p>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-gray-700 mb-1">Description</h4>
+                        <p class="text-gray-600">${task.description}</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <h4 class="font-bold text-gray-700 mb-1">Priority</h4>
+                            <span class="badge badge-${task.priority.toLowerCase()}">${task.priority}</span>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-gray-700 mb-1">Current Status</h4>
+                            <span class="badge badge-${task.status.toLowerCase()}">${task.status}</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <h4 class="font-bold text-gray-700 mb-1">Progress</h4>
+                            <p class="text-gray-800 font-bold">${task.progress || 0}%</p>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-gray-700 mb-1">Time Spent</h4>
+                            <p class="text-gray-800 font-bold">${task.timeSpent || 0} hours</p>
+                        </div>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-gray-700 mb-1">Deadline</h4>
+                        <p class="text-gray-800">📅 ${new Date(task.deadline).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                    </div>
+                </div>
+            `;
+
+            // Set progress slider value
+            document.getElementById('progressSlider').value = task.progress || 0;
+            document.getElementById('progressValue').textContent = `${task.progress || 0}%`;
+
+            document.getElementById('taskModal').classList.add('active');
+        }
+
+        function closeTaskModal() {
+            document.getElementById('taskModal').classList.remove('active');
+            currentTaskId = null;
+        }
+
+        function updateTaskStatus(newStatus) {
+            if (!currentTaskId) return;
+
+            const taskIndex = tasks.findIndex(t => t.id === currentTaskId);
+            if (taskIndex === -1) return;
+
+            tasks[taskIndex].status = newStatus;
+            
+            if (newStatus === 'Completed') {
+                tasks[taskIndex].progress = 100;
+            }
+            
+            saveTasks();
+            refresh();
+            showNotification(`Task status updated to ${newStatus}!`);
+        }
+
+        function submitWorkUpdate() {
+            if (!currentTaskId) return;
+
+            const note = document.getElementById('workUpdateNote').value.trim();
+            const progress = parseInt(document.getElementById('progressSlider').value);
+            
+            if (!note) {
+                showNotification('Please enter a work update note', 'error');
+                return;
+            }
+
+            const taskIndex = tasks.findIndex(t => t.id === currentTaskId);
+            if (taskIndex === -1) return;
+
+            // Create work update
+            const update = {
+                id: 'update_' + Date.now(),
+                taskId: currentTaskId,
+                taskTitle: tasks[taskIndex].title,
+                note: note,
+                progress: progress,
+                status: tasks[taskIndex].status,
+                timeSpent: 0, // Can be enhanced to track time
+                timestamp: new Date().toISOString(),
+                employee: EMPLOYEE_NAME
+            };
+
+            workUpdates.unshift(update);
+            
+            // Update task progress
+            tasks[taskIndex].progress = progress;
+            saveTasks();
+            saveWorkUpdates();
+            
+            document.getElementById('workUpdateNote').value = '';
+            closeTaskModal();
+            refresh();
+            showNotification('Work update submitted successfully!');
+        }
+
+        function showUpdateWorkModal() {
+            const select = document.getElementById('updateTaskSelect');
+            const myTasks = getMyTasks();
+            
+            select.innerHTML = '<option value="">Select a task to update</option>' +
+                myTasks.map(task => 
+                    `<option value="${task.id}">${task.title} (${task.progress || 0}%)</option>`
+                ).join('');
+            
+            document.getElementById('updateWorkModal').classList.add('active');
+        }
+
+        function closeUpdateWorkModal() {
+            document.getElementById('updateWorkModal').classList.remove('active');
+            document.getElementById('updateWorkText').value = '';
+            document.getElementById('updateProgressSlider').value = 0;
+            document.getElementById('updateProgressValue').textContent = '0%';
+            document.getElementById('timeSpent').value = 0;
+        }
+
+        function setUpdateStatus(status) {
+            // Remove active status from all buttons
+            document.querySelectorAll('#updateWorkModal .grid button').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-offset-2', 'ring-blue-500');
+            });
+            
+            // Add active class to clicked button
+            event.target.classList.add('ring-2', 'ring-offset-2', 'ring-blue-500');
+            
+            // Store status in data attribute
+            document.getElementById('updateWorkModal').dataset.selectedStatus = status;
+        }
+
+        function submitWorkUpdateFromModal() {
+            const taskId = document.getElementById('updateTaskSelect').value;
+            const note = document.getElementById('updateWorkText').value.trim();
+            const progress = parseInt(document.getElementById('updateProgressSlider').value);
+            const timeSpent = parseFloat(document.getElementById('timeSpent').value);
+            const status = document.getElementById('updateWorkModal').dataset.selectedStatus || 'Ongoing';
+            
+            if (!taskId) {
+                showNotification('Please select a task', 'error');
+                return;
+            }
+            
+            if (!note) {
+                showNotification('Please enter a work update', 'error');
+                return;
+            }
+
+            const taskIndex = tasks.findIndex(t => t.id === taskId);
+            if (taskIndex === -1) return;
+
+            // Create work update
+            const update = {
+                id: 'update_' + Date.now(),
+                taskId: taskId,
+                taskTitle: tasks[taskIndex].title,
+                note: note,
+                progress: progress,
+                status: status,
+                timeSpent: timeSpent,
+                timestamp: new Date().toISOString(),
+                employee: EMPLOYEE_NAME
+            };
+
+            workUpdates.unshift(update);
+            
+            // Update task
+            tasks[taskIndex].progress = progress;
+            tasks[taskIndex].status = status;
+            tasks[taskIndex].timeSpent = (tasks[taskIndex].timeSpent || 0) + timeSpent;
+            
+            saveTasks();
+            saveWorkUpdates();
+            
+            closeUpdateWorkModal();
+            refresh();
+            showNotification('Work update submitted successfully!');
+        }
+
+        // Event listeners for sliders
+        document.addEventListener('DOMContentLoaded', () => {
+            const progressSlider = document.getElementById('progressSlider');
+            const progressValue = document.getElementById('progressValue');
+            
+            if (progressSlider && progressValue) {
+                progressSlider.addEventListener('input', () => {
+                    progressValue.textContent = `${progressSlider.value}%`;
+                });
+            }
+
+            const updateProgressSlider = document.getElementById('updateProgressSlider');
+            const updateProgressValue = document.getElementById('updateProgressValue');
+            
+            if (updateProgressSlider && updateProgressValue) {
+                updateProgressSlider.addEventListener('input', () => {
+                    updateProgressValue.textContent = `${updateProgressSlider.value}%`;
+                });
+            }
+        });
+
+        function filterMyTasks() {
+            const filter = document.getElementById('filterStatus').value;
+            const myTasks = getMyTasks();
+            
+            const filtered = filter === 'all' ? myTasks : myTasks.filter(t => t.status === filter);
+            
+            const container = document.getElementById('my-tasks');
+            container.innerHTML = filtered.map(task => createTaskCard(task)).join('');
+        }
+
+        function filterByStatus(status) {
+            document.getElementById('filterStatus').value = status;
+            filterMyTasks();
+            document.getElementById('my-tasks').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function showAllTasks() {
+            document.getElementById('filterStatus').value = 'all';
+            filterMyTasks();
+        }
+
+        function showDailyTip() {
+            const randomTip = dailyTips[Math.floor(Math.random() * dailyTips.length)];
+            document.getElementById('daily-tip').textContent = randomTip;
+        }
+
+        function refresh() {
+            updateStats();
+            renderPriorityTasks();
+            renderMyTasks();
+            renderWorkUpdates();
+        }
+
+        // Initialize
+        window.onload = () => {
+            loadData();
+            refresh();
+            showDailyTip();
+        };
+    </script>
+</body>
+</html>
